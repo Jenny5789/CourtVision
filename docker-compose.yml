@@ -8,6 +8,7 @@ services:
       RESULTS_DIR: /app/data/results
       COURTVISION_DB: /app/data/courtvision.db
       YOLO_IMGSZ: "960"
+      TZ: Asia/Seoul   # 분석 시각 표시와 대회 수집 날짜를 한국 시간 기준으로
     volumes:
       - courtvision-data:/app/data
       # 공 모델 가중치(저장소에는 없음). models/ 에 파일이 있으면 공 궤적이 켜지고, 없으면 그 기능만 꺼진다
