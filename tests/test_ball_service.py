@@ -101,7 +101,7 @@ def analyze_ready(db, make_video, tmp_path):
             for f in range(FRAMES)]
     main.sessions["v"] = {"video_path": make_video(frames=FRAMES), "output_dir": str(tmp_path / "res"),
                           "H": pipeline.compute_homography(CORNERS), "full_tracks": pd.DataFrame(rows),
-                          "fps": 30.0, "candidates": [], "player1_id": 1}
+                          "fps": 30.0, "player_box": (800, 300, 900, 600), "player_time": 0.0}
     return TestClient(main.app)
 
 

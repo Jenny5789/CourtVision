@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import pandas as pd
 import os
+import threading
 from ultralytics import YOLO
 
 from ball_tracker import TrackerConfig, track_ball
@@ -111,6 +112,62 @@ def track_full_video(video_path):
 
     cap.release()
     return pd.DataFrame(rows), fps
+
+
+_detect_model = None
+_detect_lock = threading.Lock()   # 동시에 두 요청이 들어와도 모델은 한 번에 하나씩 쓴다
+
+
+def _get_detect_model():
+    """한 장면 검출용 모델. 전체 추적(MODEL)이 뒤에서 도는 중에도 쓸 수 있도록 따로 둔다."""
+    global _detect_model
+    if _detect_model is None:
+        _detect_model = YOLO("yolo26n.pt")
+    return _detect_model
+
+
+def _detect_people(image):
+    with _detect_lock:
+        boxes = _get_detect_model().predict(image, classes=[0], conf=0.3, imgsz=IMGSZ, verbose=False)[0].boxes
+    return [tuple(map(int, box.xyxy[0])) for box in boxes]
+
+
+def find_player_in_frame(frame_path, court_corners):
+    """화면에 보여 준 한 장면에서만 사람을 찾는다. (후보 목록, 가장 큰 후보의 번호) 를 돌려주고, 없으면 ([], None)"""
+    image = cv2.imread(frame_path)
+    if image is None:
+        raise ValueError("장면 이미지를 읽을 수 없어요.")
+    boxes = pd.DataFrame(
+        [{"frame": 0, "track_id": i, "x1": b[0], "y1": b[1], "x2": b[2], "y2": b[3]}
+         for i, b in enumerate(_detect_people(image))],
+        columns=["frame", "track_id", "x1", "y1", "x2", "y2"])
+    if boxes.empty:
+        return [], None
+    return get_candidates_at_time(boxes, 1.0, court_corners, 0.0)
+
+
+def _iou(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    inter = w * h
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+
+def match_player_track(full_tracks, fps, box, time_sec, min_iou=0.3):
+    """한 장면에서 고른 선수 박스와 같은 사람의 추적 번호를 찾는다. 고른 시각에서 가까운 장면부터(앞뒤 0.5초) 본다."""
+    if full_tracks.empty:
+        return None
+    target = round(time_sec * fps)
+    near = full_tracks[((full_tracks["frame"] - target).abs() <= fps / 2) & (full_tracks["track_id"] >= 0)]
+    for frame in sorted(near["frame"].unique(), key=lambda f: abs(f - target)):
+        scored = [(_iou(box, (r["x1"], r["y1"], r["x2"], r["y2"])), int(r["track_id"]))
+                  for _, r in near[near["frame"] == frame].iterrows()]
+        best_iou, best_id = max(scored)
+        if best_iou >= min_iou:
+            return best_id
+    return None
 
 
 def get_candidates_at_time(full_tracks, fps, court_corners, time_sec):

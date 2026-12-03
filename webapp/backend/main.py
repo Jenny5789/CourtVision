@@ -1,9 +1,11 @@
+import asyncio
 import os
 import re
 import time
 import uuid
 import shutil
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
@@ -59,6 +61,9 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 sessions = {}
+
+# 영상 전체 추적은 뒤에서 한 번에 하나씩 돌린다(추적 모델을 동시에 쓰지 않도록)
+tracking_pool = ThreadPoolExecutor(max_workers=1)
 
 COOKIE_NAME = "cv_session"
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"  # HTTPS로 배포할 때 1
@@ -269,6 +274,27 @@ class CalibrateRequest(BaseModel):
     corners: list[list[int]]  # [[x,y] x4] 순서: 가까운 서비스라인 왼쪽 끝, 오른쪽 끝, 네트 아래 오른쪽, 네트 아래 왼쪽
 
 
+def _start_tracking(session):
+    """아직 추적 결과도, 진행 중인 추적도 없을 때만 뒤에서 시작한다."""
+    if "full_tracks" not in session and "tracking" not in session:
+        session["tracking"] = tracking_pool.submit(pipeline.track_full_video, session["video_path"])
+
+
+async def _wait_for_tracks(session):
+    if "full_tracks" in session:
+        return
+    _start_tracking(session)
+    future = session["tracking"]
+    try:
+        full_tracks, fps = await asyncio.wrap_future(future)
+    except Exception as e:
+        session.pop("tracking", None)       # 다음 시도에서 다시 추적
+        print(f"[선수 추적 실패] {type(e).__name__}: {e}", flush=True)
+        raise HTTPException(status_code=500, detail="선수를 추적하지 못했어요. 다시 시도해 주세요.")
+    session["full_tracks"] = full_tracks
+    session["fps"] = fps
+
+
 @app.post("/api/calibrate")
 async def calibrate(req: CalibrateRequest):
     session = sessions.get(req.video_id)
@@ -280,25 +306,21 @@ async def calibrate(req: CalibrateRequest):
 
     H = pipeline.compute_homography(req.corners)
 
-    if "full_tracks" not in session:
-        full_tracks, fps = pipeline.track_full_video(session["video_path"])
-        session["full_tracks"] = full_tracks
-        session["fps"] = fps
-
-    frame_time = session.get("frame_time", 0.0)
+    # 선수는 사용자가 보고 있는 한 장면에서만 찾는다
+    frame_path = os.path.join(session["output_dir"], "first_frame.jpg")
     court_polygon = pipeline.court_polygon_pixels(H)
-    candidates, player1_id = pipeline.get_candidates_at_time(
-        session["full_tracks"], session["fps"], court_polygon, frame_time
-    )
+    candidates, player1_id = await asyncio.to_thread(pipeline.find_player_in_frame, frame_path, court_polygon)
 
     overlay = pipeline.court_overlay_segments(H)
 
     if player1_id is None:
-        raise HTTPException(status_code=400, detail="코트 안에서 선수를 찾지 못했어요. 4점을 다시 확인해 주세요.")
+        raise HTTPException(status_code=422, detail="이 장면의 코트 안에서 선수를 찾지 못했어요.")
 
+    p1 = next(c for c in candidates if c["track_id"] == player1_id)
     session["H"] = H
-    session["candidates"] = candidates
-    session["player1_id"] = player1_id
+    session["player_box"] = (p1["x1"], p1["y1"], p1["x2"], p1["y2"])
+    session["player_time"] = session.get("frame_time", 0.0)
+    _start_tracking(session)      # 전체 추적은 기다리지 않고 뒤에서 시작
 
     return {"candidates": candidates, "player1_id": player1_id, "overlay": overlay}
 
@@ -319,7 +341,13 @@ async def analyze_video(req: AnalyzeRequest, request: Request):
 
     # 분석 대상은 카메라에서 가까운 선수 한 명(player1). 먼 쪽 선수는 화면에서 작게 찍혀 추적 번호가 쪼개지기 쉬워 제외
     # (click_x, click_y 는 예전 화면과의 호환을 위해 받기만 하고 쓰지 않는다)
-    target_ids = {session["player1_id"]: "player1"}
+    await _wait_for_tracks(session)
+    player1_id = pipeline.match_player_track(
+        session["full_tracks"], session["fps"], session["player_box"], session["player_time"])
+    if player1_id is None:
+        raise HTTPException(status_code=400, detail=(
+            "고른 장면의 선수를 영상에서 이어서 추적하지 못했어요. 코트 보정 단계에서 다른 장면을 골라 주세요."))
+    target_ids = {player1_id: "player1"}
 
     result = pipeline.run_full_analysis(
         session["full_tracks"], session["fps"], target_ids, session["H"],
