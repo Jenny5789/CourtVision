@@ -10,6 +10,8 @@ services:
       YOLO_IMGSZ: "960"
     volumes:
       - courtvision-data:/app/data
+      # 공 모델 가중치(저장소에는 없음). models/ 에 파일이 있으면 공 궤적이 켜지고, 없으면 그 기능만 꺼진다
+      - ./models:/app/models:ro
     restart: unless-stopped
 
 volumes:

@@ -328,7 +328,7 @@ sequenceDiagram
 ### 5-4. 공 궤적 (참고용)
 
 - 분석 결과에 공 궤적 그림을 추가: 공 검출 모델(v4 YOLO26n)로 프레임별 후보를 뽑고 공 추적기로 이어 하나의 궤적으로 표시, 결과 화면에 "공 궤적 (참고용)" 카드
-- 공 모델 가중치(`models/*.pt`)는 저장소에 포함하지 않음 → 가중치가 없으면 공 궤적 항목만 꺼지고 선수 분석은 그대로 동작(Docker 이미지에도 미포함)
+- 공 모델 가중치(`models/*.pt`)는 저장소에 포함하지 않음 → 가중치가 없으면 공 궤적 항목만 꺼지고 선수 분석은 그대로 동작(Docker 이미지에도 넣지 않고, 실행할 때 `models/` 폴더를 연결)
 - 공 추적이 실패해도 선수 분석 결과는 반환, 환경변수 `COURTVISION_BALL=0`으로 끌 수 있음
 - 분석 시간 추가분: video9(627프레임) 기준 약 22초(GPU)
 - 검출·추적 성능과 한계는 [6-2](#6-2-공-검출-v4와-공-추적기) 참고
@@ -617,11 +617,27 @@ uvicorn main:app --port 8000
 
 `http://localhost:8000` 접속. 첫 실행 시 YOLO26n 가중치 자동 다운로드. 세션이 메모리에 저장되므로 워커 1개로 실행.
 
-**Docker**
+**Docker (CPU)**
 
 ```bash
 docker compose up --build
 ```
+
+**Docker (NVIDIA GPU)**
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+```
+
+- `models/` 폴더를 읽기 전용으로 연결: 공 모델 가중치가 있으면 공 궤적 동작, 없으면 그 기능만 꺼짐
+- GPU 실행에는 NVIDIA GPU·드라이버와 Docker의 GPU 지원이 필요(Linux는 NVIDIA Container Toolkit). GPU 이미지는 약 10GB, CPU 이미지는 약 2.7GB
+
+| 약 10초 영상(video9, 627프레임) | CPU | GPU (RTX 3080) |
+| --- | --- | --- |
+| 코트 보정(선수 추적 포함) | 179초 | 59초 |
+| 분석(공 추적 포함) | 274초 | 40초 |
+
+PC 1대에서 각각 1회 측정한 값
 
 **테스트**
 

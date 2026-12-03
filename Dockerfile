@@ -12,8 +12,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# 무겁고 잘 안 바뀌는 것(PyTorch CPU 버전)을 먼저 설치 -> 코드만 바뀌면 이 층은 캐시를 재사용
-RUN pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+# 무겁고 잘 안 바뀌는 것(PyTorch)을 먼저 설치 -> 코드만 바뀌면 이 층은 캐시를 재사용
+# 기본은 CPU 버전. GPU 버전은 docker-compose.gpu.yml 이 TORCH_INDEX 를 바꿔 준다
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+RUN pip install torch==2.6.0 torchvision==0.21.0 --index-url ${TORCH_INDEX}
 
 COPY webapp/backend/requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt
