@@ -364,6 +364,8 @@ async def analyze_video(req: AnalyzeRequest, request: Request):
     except Exception as e:
         print(f"[공 추적 실패 - 선수 분석 결과만 반환] {type(e).__name__}: {e}", flush=True)
 
+    session["stats"] = result["stats"]     # 로그인 전에 분석했다면 나중에 /api/save_result 로 저장
+
     saved_id = None
     user = current_user(request)
     if user is not None and req.recorded_date:
@@ -380,6 +382,26 @@ async def analyze_video(req: AnalyzeRequest, request: Request):
         "ball": ball,
         "saved_id": saved_id,
     }
+
+
+class SaveResultRequest(BaseModel):
+    video_id: str
+    recorded_date: str
+    title: str = ""
+
+
+@app.post("/api/save_result")
+async def save_result(req: SaveResultRequest, request: Request):
+    """방금 분석한 결과를 다시 분석하지 않고 마이페이지에 저장한다."""
+    user = require_user(request)
+    session = sessions.get(req.video_id)
+    if session is None or "stats" not in session:
+        raise HTTPException(status_code=404, detail="저장할 분석 결과가 없어요. 다시 분석해 주세요.")
+    try:
+        saved_id = accounts.save_analysis(user["id"], req.video_id, req.recorded_date, req.title, session["stats"])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="촬영일 형식이 올바르지 않아요.")
+    return {"saved_id": saved_id}
 
 
 @app.get("/uploads/{name}")

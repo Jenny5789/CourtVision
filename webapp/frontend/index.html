@@ -182,6 +182,9 @@ try {
   .save-note { margin: 22px 0 4px; padding: 14px 18px; border-radius: 4px; border: 1px solid var(--hairline); background: var(--surface-1); color: var(--text); font-size: 15px; line-height: 1.6; text-align: center; }
   #go-mypage { display: table; margin: 12px auto 0; text-decoration: none; }
   #go-mypage[hidden] { display: none; }
+  #result-save { display: flex; justify-content: center; margin-top: 12px; }
+  #result-save[hidden], #result-save [hidden] { display: none; }
+  #result-form { margin: 0; justify-content: center; }
   .result-quad { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
   .result-quad .result-img { aspect-ratio: 16 / 9; object-fit: contain; }
   .result-quad:not(.two) .stats-card { grid-column: 1 / -1; }
@@ -1050,6 +1053,14 @@ try {
       </div>
     </div>
     <p class="save-note" id="save-note"></p>
+    <div id="result-save" hidden>
+      <button type="button" class="btn-primary" id="result-login-btn">로그인하고 이 결과 저장하기</button>
+      <div id="result-form" class="save-box">
+        <div><label for="result-date">촬영일</label><input type="date" id="result-date"></div>
+        <div><label for="result-title">제목 (선택사항)</label><input type="text" id="result-title" maxlength="60" placeholder="예: 주말 랠리 연습"></div>
+        <button type="button" class="btn-primary" id="result-save-btn">이 결과 저장하기</button>
+      </div>
+    </div>
     <a class="btn-primary" id="go-mypage" href="#mypage" hidden>마이페이지에서 보기 →</a>
   </div>
 </div>
@@ -1537,6 +1548,7 @@ document.getElementById("upload-btn").onclick = async () => {
   }
   resetCorners();          // 앞 영상에서 찍은 점은 지운다
   setNoPlayer(false);
+  resultUnsaved = false;
   setScenePicking(!chosenSample);   // 내 영상은 첫 장면에 선수가 없을 수 있어 장면 고르기를 열어 둔다 (샘플은 정해 둔 장면 사용)
   calibDone = false;
   document.getElementById("frame-img").src = frameUrl;
@@ -1983,10 +1995,50 @@ document.getElementById("analyze-btn").onclick = async () => {
     saveNote.textContent = "로그인하면 분석 결과가 마이페이지에 자동으로 저장돼요.";
   }
 
+  resultUnsaved = !data.saved_id;
+  document.getElementById("result-date").value = body.recorded_date || todayStr();
+  document.getElementById("result-title").value = body.title || "";
+  updateResultSave();
+
   document.getElementById("tab-result-btn").disabled = false;
   switchTab("result");
   setStep(4);
   if (data.saved_id) { loadHistory(); }
+};
+
+// ---- 로그인 전에 분석한 결과를 나중에 저장 ----
+let resultUnsaved = false;   // 화면의 분석 결과가 아직 저장되지 않았는지
+
+function updateResultSave() {
+  document.getElementById("result-save").hidden = !resultUnsaved;
+  document.getElementById("result-login-btn").hidden = !!currentUser;
+  document.getElementById("result-form").hidden = !currentUser;
+  if (resultUnsaved) {
+    document.getElementById("save-note").textContent = currentUser
+      ? "아직 저장 전이에요. 촬영일을 확인하고 저장해 주세요."
+      : "로그인하면 다시 분석하지 않고 이 결과를 저장할 수 있어요.";
+  }
+}
+
+document.getElementById("result-login-btn").onclick = () => openAuth("login");
+document.getElementById("result-save-btn").onclick = async () => {
+  const btn = document.getElementById("result-save-btn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/save_result", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ video_id: videoId, recorded_date: document.getElementById("result-date").value,
+                             title: document.getElementById("result-title").value }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert("저장 실패: " + (typeof data.detail === "string" ? data.detail : "촬영일을 확인해 주세요.")); return; }
+    resultUnsaved = false;
+    updateResultSave();
+    document.getElementById("save-note").textContent = "✓ 분석 결과가 마이페이지에 저장됐어요.";
+    document.getElementById("go-mypage").hidden = false;
+    loadHistory();
+  } finally { btn.disabled = false; }
 };
 
 let currentStep = 1;
@@ -2346,6 +2398,7 @@ async function refreshUser() {
   document.getElementById("rec-date").disabled = !currentUser;
   document.getElementById("rec-title").disabled = !currentUser;
   document.getElementById("save-login-btn").hidden = !!currentUser;
+  updateResultSave();
   setExpiry(currentUser ? currentUser.expires_in : null);
   await loadHistory();
 }

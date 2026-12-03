@@ -71,3 +71,17 @@ def test_calibrate_answers_from_one_frame_and_analyze_uses_background_tracks(upl
     r = uploaded.post("/api/analyze", json={"video_id": "v"})
     assert r.status_code == 200 and "player1" in r.json()["stats"]
     assert len(calls) == 1
+
+
+def test_save_result_stores_last_analysis_without_reanalyzing(uploaded):
+    stats = {"player1": {"total_distance_m": 1.0, "avg_speed_mps": 1.0, "max_speed_mps": 1.0}}
+    body = {"video_id": "v", "recorded_date": "2026-12-03", "title": "t"}
+    assert uploaded.post("/api/save_result", json=body).status_code == 401      # 로그인 필요
+    r = uploaded.post("/api/signup", json={"email": "s@example.com", "nickname": "닉", "password": "pw-for-test-1234"})
+    assert r.status_code == 200, r.text
+    assert uploaded.post("/api/save_result", json=body).status_code == 404      # 분석 결과가 아직 없음
+    main.sessions["v"]["stats"] = stats
+    assert uploaded.post("/api/save_result", json={**body, "recorded_date": "x"}).status_code == 400
+    assert uploaded.post("/api/save_result", json=body).status_code == 200
+    items = uploaded.get("/api/analyses").json()["items"]
+    assert len(items) == 1 and items[0]["stats"] == stats
