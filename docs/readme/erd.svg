@@ -6,7 +6,7 @@
     </marker>
   </defs>
   <!-- users -->
-  <rect x="20" y="30" width="230" height="146" fill="#FFFFFF" stroke="#374151" stroke-width="1.5" rx="5"/>
+  <rect x="20" y="30" width="230" height="234" fill="#FFFFFF" stroke="#374151" stroke-width="1.5" rx="5"/>
   <rect x="20" y="30" width="230" height="36" fill="#374151" rx="5"/>
   <rect x="20" y="50" width="230" height="16" fill="#374151"/>
   <text x="30" y="45" font-size="12" font-weight="700" fill="#FFFFFF">users</text>
@@ -28,6 +28,18 @@
   <rect x="20" y="154" width="230" height="22" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5"/>
   <text x="30" y="170" font-size="10" fill="#111827">created_at</text>
   <text x="242" y="170" text-anchor="end" font-size="9" fill="#6B7280">TEXT</text>
+  <rect x="20" y="176" width="230" height="22" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5"/>
+  <text x="30" y="192" font-size="10" fill="#111827">security_question</text>
+  <text x="242" y="192" text-anchor="end" font-size="9" fill="#6B7280">TEXT</text>
+  <rect x="20" y="198" width="230" height="22" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5"/>
+  <text x="30" y="214" font-size="10" fill="#111827">security_answer_hash</text>
+  <text x="242" y="214" text-anchor="end" font-size="9" fill="#6B7280">TEXT</text>
+  <rect x="20" y="220" width="230" height="22" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5"/>
+  <text x="30" y="236" font-size="10" fill="#111827">reset_fail_count</text>
+  <text x="242" y="236" text-anchor="end" font-size="9" fill="#6B7280">INTEGER</text>
+  <rect x="20" y="242" width="230" height="22" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5"/>
+  <text x="30" y="258" font-size="10" fill="#111827">reset_locked_until</text>
+  <text x="242" y="258" text-anchor="end" font-size="9" fill="#6B7280">TEXT</text>
   <!-- login_sessions -->
   <rect x="20" y="310" width="230" height="102" fill="#FFFFFF" stroke="#374151" stroke-width="1.5" rx="5"/>
   <rect x="20" y="310" width="230" height="36" fill="#374151" rx="5"/>
@@ -158,8 +170,8 @@
   <text x="590" y="592" font-size="10" fill="#111827">new_value</text>
   <text x="842" y="592" text-anchor="end" font-size="9" fill="#6B7280">TEXT</text>
   <!-- 관계선 -->
-  <line x1="135" y1="178" x2="135" y2="308" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="141" y="247" font-size="10" fill="#6B7280">1:N</text>
+  <line x1="135" y1="266" x2="135" y2="308" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="141" y="291" font-size="10" fill="#6B7280">1:N</text>
   <path d="M 252 77 L 271 77 L 271 99 L 288 99" stroke="#374151" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
   <text x="271" y="69" text-anchor="middle" font-size="10" fill="#6B7280">1:N</text>
   <line x1="715" y1="376" x2="715" y2="428" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>

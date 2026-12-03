@@ -1,3 +1,4 @@
+import os
 import pytest
 from fastapi.testclient import TestClient
 
@@ -94,6 +95,43 @@ def test_rename_changes_only_own_title(client):
     signup(intruder, email="intruder@example.com")
     assert intruder.patch(f"/api/analyses/{aid}", json={"title": "x"}).status_code == 404
     assert accounts.get_analysis(me, aid)["title"] == "가" * 60
+
+
+# ---- 저장한 영상 ----
+def _saved_video(client, tmp_name):
+    signup(client)
+    me = accounts.authenticate(EMAIL, PASSWORD)["id"]
+    path = os.path.join(main.UPLOAD_DIR, tmp_name + ".mp4")
+    with open(path, "wb") as f:
+        f.write(b"0123456789")
+    return me, path, accounts.save_analysis(me, tmp_name, "2099-01-01", "영상", STATS)
+
+
+def test_saved_video_is_only_for_its_owner(client):
+    vid = "11111111-1111-1111-1111-111111111111"
+    _saved_video(client, vid)
+    url = f"/uploads/{vid}.mp4"
+    assert client.get("/api/analyses").json()["items"][0]["video_url"] == url
+    assert client.get(url).content == b"0123456789"
+    part = client.get(url, headers={"Range": "bytes=2-4"})      # 재생 위치 이동
+    assert part.status_code == 206 and part.content == b"234"
+    assert TestClient(main.app).get(url).status_code == 404
+    intruder = TestClient(main.app)
+    signup(intruder, email="intruder@example.com")
+    assert intruder.get(url).status_code == 404
+
+
+def test_delete_removes_video_only_when_no_other_record_uses_it(client):
+    vid = "22222222-2222-2222-2222-222222222222"
+    me, path, aid = _saved_video(client, vid)
+    other = TestClient(main.app)
+    signup(other, email="other@example.com")
+    other_id = accounts.authenticate("other@example.com", PASSWORD)["id"]
+    other_aid = accounts.save_analysis(other_id, vid, "2099-01-01", "같은 영상", STATS)
+    assert client.delete(f"/api/analyses/{aid}").status_code == 200
+    assert os.path.exists(path)
+    assert other.delete(f"/api/analyses/{other_aid}").status_code == 200
+    assert not os.path.exists(path)
 
 
 # ---- 대회 ----

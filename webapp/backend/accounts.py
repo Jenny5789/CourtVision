@@ -277,6 +277,12 @@ def rename_analysis(user_id: int, analysis_id: int, title: str) -> str | None:
     return title if changed else None
 
 
+def video_owners(video_id: str) -> set[int]:
+    """이 영상으로 분석 기록을 저장한 사용자들. 비어 있으면 저장된 기록이 없는 영상."""
+    with _conn() as c:
+        return {r["user_id"] for r in c.execute("SELECT user_id FROM analyses WHERE video_id=?", (video_id,))}
+
+
 def delete_analysis(user_id: int, analysis_id: int) -> bool:
     with _conn() as c:
         return c.execute("DELETE FROM analyses WHERE id=? AND user_id=?",

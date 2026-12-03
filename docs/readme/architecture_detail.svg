@@ -42,7 +42,7 @@
 
   <!-- 하단: 분석 모듈, 파일 -->
   <rect x="20" y="300" width="170" height="80" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" stroke-dasharray="6 4" rx="5"/>
-  <text x="105" y="328" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">공 궤적 (실험 기능)</text>
+  <text x="105" y="328" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">공 궤적 (참고용)</text>
   <text x="105" y="346" text-anchor="middle" font-size="11" fill="#6B7280">공 검출 v4 · 공 추적기</text>
   <text x="105" y="362" text-anchor="middle" font-size="10" fill="#6B7280">가중치가 있을 때만 동작</text>
 

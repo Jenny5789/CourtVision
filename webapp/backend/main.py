@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import uuid
 import shutil
@@ -7,6 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -73,11 +75,16 @@ def require_user(request: Request):
     return user
 
 
+def _video_path(video_id: str) -> str:
+    return os.path.join(UPLOAD_DIR, f"{video_id}.mp4")
+
+
 def _with_ball_url(item: dict) -> dict:
     """공 궤적 그림이 있는 기록에만 ball_url 을 붙인다(공 추적을 끈 상태로 분석했거나 옛 기록은 None)."""
     vid = item["video_id"]
     has_ball = os.path.exists(os.path.join(RESULTS_DIR, vid, "ball_trajectory.jpg"))
     item["ball_url"] = f"/results/{vid}/ball_trajectory.jpg" if has_ball else None
+    item["video_url"] = f"/uploads/{vid}.mp4" if os.path.exists(_video_path(vid)) else None
     return item
 
 
@@ -195,8 +202,17 @@ async def rename_my_analysis(analysis_id: int, req: TitleRequest, request: Reque
 @app.delete("/api/analyses/{analysis_id}")
 async def delete_my_analysis(analysis_id: int, request: Request):
     user = require_user(request)
-    if not accounts.delete_analysis(user["id"], analysis_id):
+    item = accounts.get_analysis(user["id"], analysis_id)
+    if item is None or not accounts.delete_analysis(user["id"], analysis_id):
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없어요.")
+    vid = item["video_id"]
+    if not accounts.video_owners(vid):          # 같은 영상을 쓰는 다른 기록이 없을 때만 파일 삭제
+        try:
+            os.remove(_video_path(vid))
+        except FileNotFoundError:
+            pass
+        except OSError as e:                    # 재생 중이라 잠긴 경우 등: 기록 삭제는 유지
+            print(f"영상 파일 삭제 실패 {vid}: {e}")
     return {"ok": True}
 
 
@@ -338,6 +354,20 @@ async def analyze_video(req: AnalyzeRequest, request: Request):
     }
 
 
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+@app.get("/uploads/{name}")
+async def get_upload(name: str, request: Request):
+    """올린 영상. 분석 기록으로 저장된 영상은 그 기록의 주인만 볼 수 있다."""
+    m = re.fullmatch(r"([0-9a-f-]{36})\.mp4", name)
+    if m is None or not os.path.isfile(_video_path(m.group(1))):
+        raise HTTPException(status_code=404, detail="영상을 찾을 수 없어요.")
+    owners = accounts.video_owners(m.group(1))
+    if owners:
+        user = current_user(request)
+        if user is None or user["id"] not in owners:
+            raise HTTPException(status_code=404, detail="영상을 찾을 수 없어요.")
+    return FileResponse(_video_path(m.group(1)), media_type="video/mp4",
+                        headers={"Cache-Control": "private, no-store"})
+
+
 app.mount("/results", StaticFiles(directory=RESULTS_DIR), name="results")
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
