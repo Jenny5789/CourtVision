@@ -20,6 +20,9 @@ results/**/*.jpg
 yolo11n*.pt
 *.pt
 
+# 영상 분석 화면의 샘플 영상·썸네일 (이용 조건 미확인이라 올리지 않음)
+webapp/frontend/assets/samples/
+
 # 파이썬
 __pycache__/
 *.pyc

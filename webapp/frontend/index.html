@@ -175,6 +175,15 @@ try {
   .calib-steps { margin: 0 0 10px; padding-left: 18px; color: var(--text); font-size: 14px; line-height: 1.8; }
   .calib-steps b { color: var(--accent-text); }
   .hint.file-format { margin: -6px 0 18px !important; }
+  .samples h4 { margin: 0 0 8px; font-size: 14px; }
+  .sample-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .sample-item { display: block; width: 100%; margin: 0; padding: 6px; background: none; border: 2px solid transparent; border-radius: 10px; color: var(--text); font: inherit; font-size: 13px; text-align: center; cursor: pointer; }
+  .sample-item:hover:not(:disabled) { background: none; border-color: var(--border); }
+  .sample-item.on, .sample-item.on:hover:not(:disabled) { border-color: var(--accent-text); }
+  .sample-item:disabled { background: none; color: var(--text); cursor: default; opacity: .6; }
+  .sample-item img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; display: block; }
+  .sample-item span { display: block; margin-top: 6px; }
+  @media (max-width: 560px) { .sample-list { grid-template-columns: repeat(2, 1fr); } }
   .hint { font-size: 13px !important; margin: 0 !important; color: var(--text-soft); }
   .calib-example { width: 100%; max-width: 440px; border-radius: 4px; border: 1px solid var(--border); margin: 12px 0 6px; display: block; }
 
@@ -876,6 +885,10 @@ try {
         </div>
       </div>
       <p class="hint file-format">지원 형식: MP4, MOV, WebM</p>
+      <div class="samples" id="samples" hidden>
+        <h4>샘플 영상 (눌러서 바로 선택)</h4>
+        <div class="sample-list" id="sample-list"></div>
+      </div>
       <div class="rules">
         <h4>이런 영상이 좋아요</h4>
         <ul>
@@ -1290,10 +1303,15 @@ function setUploadState(state, message, percent) {
   btn.disabled = state === "uploading";
   btn.textContent = state === "uploading" ? "업로드 중…" : state === "fail" ? "다시 시도" : state === "ok" ? "다시 업로드" : "업로드";
   document.getElementById("video-input").disabled = state === "uploading";
+  document.querySelectorAll(".sample-item").forEach(b => { b.disabled = state === "uploading"; });
 }
 
 document.getElementById("video-input").onchange = (e) => {
   const f = e.target.files[0];
+  const sample = e.detail && e.detail.sample;   // 샘플로 담은 경우에만 값이 있다
+  if (!sample) sampleRequest++;                 // 내 파일을 고르면 불러오던 샘플은 버린다
+  chosenSample = sample || null;
+  markSample(chosenSample);
   document.getElementById("file-name").textContent = f ? fileLabel(f) : "선택된 파일 없음";
   if (f && !SUPPORTED_VIDEO.test(f.name)) {
     e.target.value = "";
@@ -1323,6 +1341,83 @@ dropZone.addEventListener("drop", e => {
   picked.items.add(f);
   input.files = picked.files;
   input.dispatchEvent(new Event("change"));
+});
+
+// ---- 샘플 영상 ----
+// 파일은 assets/samples/ 에 있는 경우에만 쓴다(이용 조건 미확인이라 저장소에는 올리지 않음). 없으면 영역을 숨긴 채 둔다.
+// 값은 코트 보정에 쓸 장면(초). 첫 장면에는 가까운 선수가 제대로 잡히지 않는 영상이 있어 미리 정해 둔다
+const SAMPLE_START_SEC = { video3: 2, video7: 2, video8: 2, video9: 4 };
+const SAMPLE_NAMES = Object.keys(SAMPLE_START_SEC);
+let chosenSample = null;     // 지금 업로드 칸에 담긴 샘플 (내 파일이면 null)
+let sampleRequest = 0;       // 가장 마지막에 누른 샘플만 반영
+let samplePreselected = false;
+
+function markSample(name) {
+  document.querySelectorAll(".sample-item").forEach(b => {
+    b.classList.toggle("on", b.dataset.sample === name);
+    b.setAttribute("aria-pressed", b.dataset.sample === name ? "true" : "false");
+  });
+}
+
+async function pickSample(name) {
+  const input = document.getElementById("video-input");
+  if (input.disabled) return;
+  const mine = ++sampleRequest;
+  markSample(name);
+  setUploadState("selected", "샘플 영상을 불러오는 중…");
+  document.getElementById("upload-btn").disabled = true;
+  let blob;
+  try {
+    const res = await fetch(`assets/samples/${name}.mp4`);
+    if (!res.ok) throw new Error("missing sample");
+    blob = await res.blob();
+  } catch (err) {
+    if (mine !== sampleRequest) return;
+    markSample(null);
+    setUploadState("fail", "샘플 영상을 불러오지 못했어요. 내 영상 파일을 선택해 주세요.");
+    document.getElementById("upload-btn").textContent = "업로드";
+    return;
+  }
+  if (mine !== sampleRequest) return;
+  const picked = new DataTransfer();
+  picked.items.add(new File([blob], `${name}.mp4`, { type: "video/mp4" }));
+  input.files = picked.files;
+  input.dispatchEvent(new CustomEvent("change", { detail: { sample: name } }));
+}
+
+// 영상 분석 화면에 처음 들어왔고 고른 파일이 없으면 첫 샘플을 담아 둔다
+function preselectSample() {
+  if (samplePreselected || document.body.dataset.page !== "analyze") return;
+  const first = document.querySelector(".sample-item");
+  if (!first || document.getElementById("video-input").files.length) return;
+  samplePreselected = true;
+  pickSample(first.dataset.sample);
+}
+
+// 썸네일이 실제로 있는 샘플만 순서대로 보여 준다
+Promise.all(SAMPLE_NAMES.map(name => new Promise(resolve => {
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => resolve({ name, img });
+  img.onerror = () => resolve(null);
+  img.src = `assets/samples/${name}.jpg`;
+}))).then(found => {
+  const samples = found.filter(Boolean);
+  if (!samples.length) return;
+  const list = document.getElementById("sample-list");
+  samples.forEach(({ name, img }) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sample-item";
+    b.dataset.sample = name;
+    const label = document.createElement("span");
+    label.textContent = `${name}.mp4`;
+    b.append(img, label);
+    b.onclick = () => pickSample(name);
+    list.appendChild(b);
+  });
+  document.getElementById("samples").hidden = false;
+  preselectSample();
 });
 
 function sendVideo(file, onProgress) {
@@ -1370,7 +1465,23 @@ document.getElementById("upload-btn").onclick = async () => {
   document.getElementById("video-bar").classList.add("show");
   document.getElementById("use-frame-btn").style.display = "inline-block";
 
-  document.getElementById("frame-img").src = data.frame_url;
+  let frameUrl = data.frame_url;
+  const startSec = SAMPLE_START_SEC[chosenSample];
+  if (startSec) {
+    // 실패하면 첫 장면을 그대로 쓴다
+    try {
+      const res = await fetch("/api/set_frame", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ video_id: videoId, time_sec: startSec }),
+      });
+      if (res.ok) {
+        frameUrl = (await res.json()).frame_url;
+        player.currentTime = startSec;
+      }
+    } catch (err) {}
+  }
+  document.getElementById("frame-img").src = frameUrl;
   setUploadState("ok", "업로드 완료");
   setStep(2);
 };
@@ -1908,6 +2019,7 @@ function showPage(name) {
   });
   document.querySelectorAll(".pills a, .mobile-menu a").forEach(a => a.classList.toggle("active", a.dataset.page === name));
   document.body.dataset.page = name;
+  preselectSample();
   window.scrollTo(0, 0);
   document.getElementById("mobile-menu").classList.remove("show");
   document.getElementById("nav-toggle").setAttribute("aria-expanded", "false");

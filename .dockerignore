@@ -11,5 +11,7 @@ yolo26n.pt
 **/__pycache__
 **/*.pyc
 **/*.mp4
+# 영상 분석 화면의 샘플 영상은 이미지에 넣는다
+!webapp/frontend/assets/samples/*.mp4
 webapp/backend/uploads
 webapp/backend/results
