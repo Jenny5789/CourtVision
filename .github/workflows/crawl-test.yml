@@ -1,0 +1,50 @@
+name: crawl-test
+
+# GitHub 의 컴퓨터에서 KATO·KTA 접속과 파싱이 되는지 확인하는 시험용. 결과를 저장하거나 커밋하지 않는다.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/crawl-test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install $(grep -E '^(requests|beautifulsoup4|pandas)==' webapp/backend/requirements.txt)
+
+      - name: Fetch and parse this year's schedules
+        working-directory: webapp/backend/crawler
+        run: |
+          python - <<'PY'
+          import sys
+          from datetime import date
+          import kato, kta
+
+          year, failed = date.today().year, False
+          sources = {
+              "KATO": lambda: kato.parse_html(kato.fetch_year_html(year, use_cache=False)),
+              "KTA": lambda: kta.parse_html(kta.fetch_year_html(year, use_cache=False), year),
+          }
+          for name, run in sources.items():
+              try:
+                  count = len(run())
+                  if count == 0:
+                      raise ValueError("0건")
+                  print(f"::notice title={name}::성공 {year}년 {count}건")
+              except Exception as e:
+                  failed = True
+                  print(f"::error title={name}::실패 {type(e).__name__}: {str(e)[:300]}")
+          sys.exit(1 if failed else 0)
+          PY

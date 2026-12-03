@@ -96,6 +96,15 @@ class SignupRequest(BaseModel):
     email: str
     nickname: str
     password: str
+    security_question: str | None = None
+    security_answer: str | None = None
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    security_question: str
+    security_answer: str
+    new_password: str
 
 
 class LoginRequest(BaseModel):
@@ -106,7 +115,8 @@ class LoginRequest(BaseModel):
 @app.post("/api/signup")
 async def signup(req: SignupRequest, response: Response):
     try:
-        user_id = accounts.create_user(req.email, req.nickname, req.password)
+        user_id = accounts.create_user(req.email, req.nickname, req.password,
+                                       req.security_question, req.security_answer)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _set_login_cookie(response, user_id)
@@ -120,6 +130,19 @@ async def login(req: LoginRequest, response: Response):
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않아요.")
     _set_login_cookie(response, user["id"])
     return {"email": user["email"], "nickname": user["nickname"]}
+
+
+@app.post("/api/reset_password")
+async def reset_password(req: ResetPasswordRequest):
+    try:
+        ok = accounts.reset_password(req.email, req.security_question, req.security_answer, req.new_password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not ok:
+        raise HTTPException(status_code=400, detail=(
+            f"정보가 맞지 않아 바꾸지 못했어요. {accounts.RESET_MAX_FAILS}번 틀리면 "
+            f"{accounts.RESET_LOCK_MINUTES}분 동안 막혀요."))
+    return {"ok": True}
 
 
 @app.post("/api/logout")
@@ -154,6 +177,19 @@ async def extend_session(request: Request, response: Response):
 async def list_my_analyses(request: Request):
     user = require_user(request)
     return {"items": [_with_ball_url(item) for item in accounts.list_analyses(user["id"])]}
+
+
+class TitleRequest(BaseModel):
+    title: str
+
+
+@app.patch("/api/analyses/{analysis_id}")
+async def rename_my_analysis(analysis_id: int, req: TitleRequest, request: Request):
+    user = require_user(request)
+    title = accounts.rename_analysis(user["id"], analysis_id, req.title)
+    if title is None:
+        raise HTTPException(status_code=404, detail="기록을 찾을 수 없어요.")
+    return {"title": title}
 
 
 @app.delete("/api/analyses/{analysis_id}")

@@ -11,6 +11,8 @@ URL = "https://www.kortennis.or.kr/cmpt/92/cmptList.do"
 HEADERS = {"User-Agent": "CourtVisionStudentProject/0.1 (course assignment; +https://github.com/Jenny5789/CourtVision)"}
 ROOT = Path(__file__).resolve().parents[3]
 CACHE_DIR = ROOT / "data" / "crawl"
+DETAIL_URL = "https://www.kortennis.or.kr/cmpt/cmptDetail.do?_code={code}&cmptCd=92&cmptSeq={seq}"
+DETAIL_RE = re.compile(r"getCmptDetail\(\s*'(\d+)'\s*,\s*'(\d+)'\s*\)")   # 대회명 칸의 onclick
 SECTIONS = ["예산사업", "주관사업", "비예산사업"]
 EXPECTED_HEADER = ["번호", "대회기간", "기간", "대회명칭", "장소"]
 DATE_RE = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{4})\.(\d{2})\.(\d{2})")
@@ -57,13 +59,15 @@ def parse_html(html, year):
     rows = []
     for section, table in zip(SECTIONS, tables):
         for tr in table.find_all("tr")[1:]:
-            tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+            cells = tr.find_all("td")
+            tds = [td.get_text(" ", strip=True) for td in cells]
             if len(tds) != 5:
                 continue
             m = DATE_RE.search(tds[1])
             if not m:
                 continue
             y1, m1, d1, y2, m2, d2 = m.groups()
+            detail = DETAIL_RE.search(cells[3].get("onclick", ""))   # 번호를 못 읽으면 빈 값 -> 목록 주소 사용
             rows.append({
                 "source": "KTA",
                 "year": year,
@@ -72,6 +76,7 @@ def parse_html(html, year):
                 "start_date": f"{y1}-{m1}-{d1}",
                 "end_date": f"{y2}-{m2}-{d2}",
                 "venue": tds[4],
+                "url": DETAIL_URL.format(seq=detail.group(1), code=detail.group(2)) if detail else "",
             })
     return rows
 

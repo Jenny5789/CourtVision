@@ -227,8 +227,12 @@ def _draw_heatmap(df, output_dir):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap, PowerNorm
 
     BG, FG, GRID = "#141c19", "#eef2ec", "#8a9891"
+    # 한 자리에 오래 서 있으면 나머지 칸이 검게 묻히므로, 적게 머문 칸을 끌어올려 칠한다(순서는 그대로)
+    GAMMA = 0.35
+    CMAP = ListedColormap(matplotlib.colormaps["hot"](np.linspace(0.12, 1.0, 256)))
     BIN = 0.25                              # 한 칸 = 25cm x 25cm (가로세로 같은 크기)
     X_LO, X_HI = -1.0, COURT_W + 1.0        # 가로축은 코트 폭 전체 + 여백으로 고정
 
@@ -246,11 +250,12 @@ def _draw_heatmap(df, output_dir):
         xs = np.arange(X_LO, X_HI + BIN, BIN)
         ys = np.arange(y_lo, y_hi + BIN, BIN)
         heat, _, _ = np.histogram2d(sub["court_x_smooth"], sub["court_y_smooth"], bins=[xs, ys])
+        norm = PowerNorm(gamma=GAMMA, vmin=0, vmax=max(heat.max(), 1))
         heat = np.ma.masked_where(heat == 0, heat)
 
         ax.set_facecolor("black")
         ax.imshow(heat.T, origin="lower", extent=[xs[0], xs[-1], ys[0], ys[-1]],
-                  cmap="hot", aspect="equal", interpolation="nearest")   # aspect equal: 1m = 1m
+                  cmap=CMAP, norm=norm, aspect="equal", interpolation="nearest")   # aspect equal: 1m = 1m
 
         # 코트 선 (범위 안에 있는 것만): 베이스라인, 서비스라인, 네트, 사이드라인
         for y, name, lw in [(0, "baseline", 2.5), (5.485, "service line", 1.5), (11.885, "net", 2.0),

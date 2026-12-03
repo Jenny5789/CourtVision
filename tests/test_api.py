@@ -77,6 +77,25 @@ def test_list_and_delete_own_analysis_and_not_others(client):
     assert client.delete(f"/api/analyses/{aid}").status_code == 404
 
 
+# ---- 제목 수정 ----
+def test_rename_changes_only_own_title(client):
+    signup(client)
+    me = accounts.authenticate(EMAIL, PASSWORD)["id"]
+    aid = accounts.save_analysis(me, "v1", "2099-01-01", "처음", STATS)
+
+    r = client.patch(f"/api/analyses/{aid}", json={"title": "  주말 랠리  "})
+    assert r.status_code == 200 and r.json() == {"title": "주말 랠리"}
+    item = client.get("/api/analyses").json()["items"][0]
+    assert item["title"] == "주말 랠리" and item["recorded_date"] == "2099-01-01" and item["stats"] == STATS
+    assert len(client.patch(f"/api/analyses/{aid}", json={"title": "가" * 100}).json()["title"]) == 60
+
+    intruder = TestClient(main.app)
+    assert intruder.patch(f"/api/analyses/{aid}", json={"title": "x"}).status_code == 401
+    signup(intruder, email="intruder@example.com")
+    assert intruder.patch(f"/api/analyses/{aid}", json={"title": "x"}).status_code == 404
+    assert accounts.get_analysis(me, aid)["title"] == "가" * 60
+
+
 # ---- 대회 ----
 def test_tournaments_endpoint_filters_and_reports_count(client):
     store.upsert([

@@ -23,7 +23,7 @@ def collect(refresh=False):
                 rows.append({
                     "source": "KTA", "source_id": "", "name": r["name"],
                     "start_date": r["start_date"], "end_date": r["end_date"],
-                    "venue": r["venue"], "category": r["section"], "url": KTA_LIST_URL,
+                    "venue": r["venue"], "category": r["section"], "url": r["url"] or KTA_LIST_URL,
                 })
         except (ValueError, RuntimeError) as e:
             if year == this_year:
