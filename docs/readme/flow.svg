@@ -1,10 +1,10 @@
 <svg viewBox="0 0 1040 340" xmlns="http://www.w3.org/2000/svg" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
   <rect width="1040" height="340" fill="#FFFFFF"/>
   <defs>
-    <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <marker id="arr" viewBox="0 0 10 7" markerWidth="6" markerHeight="4.2" refX="9" refY="3.5" orient="auto">
       <polygon points="0 0,10 3.5,0 7" fill="#374151"/>
     </marker>
-    <marker id="arrl" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto-start-reverse">
+    <marker id="arrl" viewBox="0 0 10 7" markerWidth="6" markerHeight="4.2" refX="1" refY="3.5" orient="auto-start-reverse">
       <polygon points="0 0,10 3.5,0 7" fill="#374151"/>
     </marker>
   </defs>
@@ -13,15 +13,15 @@
   <line x1="170" y1="95" x2="190" y2="95" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="190" y="40" width="150" height="110" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" rx="5"/>
   <text x="265" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">코트 4점 클릭</text>
-  <text x="265" y="109" text-anchor="middle" font-size="11" fill="#6B7280">영상 전체 선수 추적</text>
+  <text x="265" y="109" text-anchor="middle" font-size="11" fill="#6B7280">한 장면에서 선수 확인</text>
   <line x1="340" y1="95" x2="360" y2="95" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="360" y="40" width="150" height="110" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" rx="5"/>
   <text x="435" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">YOLO26n</text>
-  <text x="435" y="109" text-anchor="middle" font-size="11" fill="#6B7280">검출</text>
+  <text x="435" y="109" text-anchor="middle" font-size="11" fill="#6B7280">영상 전체 검출</text>
   <line x1="510" y1="95" x2="530" y2="95" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="530" y="40" width="150" height="110" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" rx="5"/>
   <text x="605" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">BoT-SORT</text>
-  <text x="605" y="109" text-anchor="middle" font-size="11" fill="#6B7280">추적</text>
+  <text x="605" y="109" text-anchor="middle" font-size="11" fill="#6B7280">추적 (백그라운드)</text>
   <line x1="680" y1="95" x2="700" y2="95" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="700" y="40" width="150" height="110" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" rx="5"/>
   <text x="775" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">Homography</text>

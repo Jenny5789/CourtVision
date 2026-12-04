@@ -1,7 +1,7 @@
 <svg viewBox="0 0 870 620" xmlns="http://www.w3.org/2000/svg" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
   <rect width="870" height="620" fill="#FFFFFF"/>
   <defs>
-    <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <marker id="arr" viewBox="0 0 10 7" markerWidth="6" markerHeight="4.2" refX="9" refY="3.5" orient="auto">
       <polygon points="0 0,10 3.5,0 7" fill="#374151"/>
     </marker>
   </defs>
@@ -180,8 +180,10 @@
   <rect x="20" y="474" width="520" height="52" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.5" rx="4"/>
   <rect x="30" y="483" width="22" height="16" fill="#374151" rx="3"/>
   <text x="41" y="495" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">PK</text>
-  <rect x="62" y="483" width="22" height="16" fill="#6B7280" rx="3"/>
-  <text x="73" y="495" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">FK</text>
-  <text x="94" y="495" font-size="10" fill="#6B7280">= 외래키(FOREIGN KEY) 관계    1:N = 일대다</text>
+  <rect x="122" y="483" width="22" height="16" fill="#6B7280" rx="3"/>
+  <text x="133" y="495" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">FK</text>
+  <text x="58" y="495" font-size="10" fill="#6B7280">= 기본키</text>
+  <text x="150" y="495" font-size="10" fill="#6B7280">= 외래키</text>
+  <text x="230" y="495" font-size="10" fill="#6B7280">1:N = 일대다</text>
   <text x="30" y="515" font-size="9" fill="#6B7280">FK는 논리적 관계로, SQLite에서 외래키 제약조건은 따로 설정하지 않음</text>
 </svg>
